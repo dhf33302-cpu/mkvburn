@@ -22,42 +22,31 @@ jobs:
             echo "ZIP fayli tapilmadi!"
             exit 1
           fi
+          rm -rf _unpack
           mkdir -p _unpack
           unzip -q "$ZIP_FILE" -d _unpack
           APP_DIR=$(find _unpack -name "app" -type d | head -n 1)
           PROJ=$(dirname "$APP_DIR")
           cp -r "$PROJ"/* .
-          python3 -c '
-import os
-src_base = "app/src/main/java/az/animeburn"
-dst_base = "app/src/main/java/az/mkvburn"
-if os.path.exists(src_base):
-    for root, dirs, files in os.walk(src_base):
-        for fn in files:
-            p = os.path.join(root, fn)
-            with open(p, "r", encoding="utf-8") as f:
-                s = f.read()
-            s = s.replace("package az.animeburn;", "package az.mkvburn;")
-            s = s.replace("\"animeburn:encode\"", "\"mkvburn:encode\"")
-            s = s.replace("Movies/AnimeBurn", "Movies/MkvBurn")
-            s = s.replace("/AnimeBurn", "/MkvBurn")
-            s = s.replace("AnimeBurn_", "MkvBurn_")
-            rel = os.path.relpath(root, src_base)
-            out_dir = os.path.join(dst_base, rel)
-            os.makedirs(out_dir, exist_ok=True)
-            with open(os.path.join(out_dir, fn), "w", encoding="utf-8") as f:
-                f.write(s)
-for rel in ["app/build.gradle", "app/src/main/AndroidManifest.xml", "settings.gradle"]:
-    if os.path.exists(rel):
-        with open(rel, "r", encoding="utf-8") as f:
-            s = f.read()
-        s = s.replace("namespace \"az.animeburn\"", "namespace \"az.mkvburn\"")
-        s = s.replace("applicationId \"az.animeburn\"", "applicationId \"az.mkvburn\"")
-        s = s.replace("android:label=\"AnimeBurn\"", "android:label=\"MkvBurn\"")
-        s = s.replace("rootProject.name = \"AnimeBurn\"", "rootProject.name = \"MkvBurn\"")
-        with open(rel, "w", encoding="utf-8") as f:
-            f.write(s)
-'
+          if [ -d "app/src/main/java/az/animeburn" ]; then
+            mkdir -p app/src/main/java/az/mkvburn
+            cp -r app/src/main/java/az/animeburn/* app/src/main/java/az/mkvburn/
+            find app/src/main/java/az/mkvburn -type f -name "*.java" -exec sed -i \
+              -e 's/package az\.animeburn;/package az.mkvburn;/g' \
+              -e 's/"animeburn:encode"/"mkvburn:encode"/g' \
+              -e 's|Movies/AnimeBurn|Movies/MkvBurn|g' \
+              -e 's|/AnimeBurn|/MkvBurn|g' \
+              -e 's/AnimeBurn_/MkvBurn_/g' {} +
+          fi
+          for f in app/build.gradle app/src/main/AndroidManifest.xml settings.gradle; do
+            if [ -f "$f" ]; then
+              sed -i \
+                -e 's/namespace "az\.animeburn"/namespace "az.mkvburn"/g' \
+                -e 's/applicationId "az\.animeburn"/applicationId "az.mkvburn"/g' \
+                -e 's/android:label="AnimeBurn"/android:label="MkvBurn"/g' \
+                -e 's/rootProject\.name = "AnimeBurn"/rootProject.name = "MkvBurn"/g' "$f"
+            fi
+          done
           gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
