@@ -38,6 +38,72 @@ jobs:
               -e 's|/AnimeBurn|/MkvBurn|g' \
               -e 's/AnimeBurn_/MkvBurn_/g' {} +
           fi
+          if [ ! -f "app/build.gradle" ]; then
+            mkdir -p app
+            cat << 'EOF' > app/build.gradle
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace "az.mkvburn"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "az.mkvburn"
+        minSdk 29
+        targetSdk 35
+        versionCode 3
+        versionName "3.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.arthenica:ffmpeg-kit-full:6.0-2'
+}
+EOF
+          fi
+          if [ ! -f "settings.gradle" ]; then
+            cat << 'EOF' > settings.gradle
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "MkvBurn"
+include ':app'
+EOF
+          fi
+          if [ ! -f "build.gradle" ]; then
+            cat << 'EOF' > build.gradle
+plugins {
+    id 'com.android.application' version '8.7.2' apply false
+}
+EOF
+          fi
           for f in app/build.gradle app/src/main/AndroidManifest.xml settings.gradle; do
             if [ -f "$f" ]; then
               sed -i \
@@ -47,7 +113,16 @@ jobs:
                 -e 's/rootProject\.name = "AnimeBurn"/rootProject.name = "MkvBurn"/g' "$f"
             fi
           done
-          gradle :app:assembleDebug --no-daemon
+          for attempt in 1 2 3 4; do
+            if gradle :app:assembleDebug --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              exit 1
+            fi
+            echo "Maven 429/xeta, 25 saniye gozleyib yeniden cehd edilir ($attempt/4)..."
+            sleep 25
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: MkvBurn-apk
