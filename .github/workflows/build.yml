@@ -61,7 +61,7 @@ jobs:
               "    targetCompatibility JavaVersion.VERSION_17" \
               "  }" \
               "}" \
-              "dependencies { implementation 'com.arthenica:ffmpeg-kit-full:6.0-2' }" > app/build.gradle
+              "dependencies { implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:6.0.4' }" > app/build.gradle
           fi
           if [ ! -f "settings.gradle" ]; then
             printf '%s\n' \
@@ -77,6 +77,7 @@ jobs:
           for f in app/build.gradle app/src/main/AndroidManifest.xml settings.gradle; do
             if [ -f "$f" ]; then
               sed -i \
+                -e 's|com\.arthenica:ffmpeg-kit-full[^'\'']*|dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:6.0.4|g' \
                 -e 's/namespace "az\.animeburn"/namespace "az.mkvburn"/g' \
                 -e 's/applicationId "az\.animeburn"/applicationId "az.mkvburn"/g' \
                 -e 's/android:label="AnimeBurn"/android:label="MkvBurn"/g' \
