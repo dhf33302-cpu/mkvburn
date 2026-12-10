@@ -14,9 +14,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - run: gradle :app:assembleDebug --no-daemon
+      - name: Build APK
+        run: |
+          set -e
+          if [ -f "app/build.gradle" ]; then
+            PROJECT_DIR="."
+          elif [ -f "AnimeBurn/app/build.gradle" ]; then
+            PROJECT_DIR="AnimeBurn"
+          else
+            GRADLE_FILE=$(find . -maxdepth 4 -path "*/app/build.gradle" | head -n 1)
+            if [ -z "$GRADLE_FILE" ]; then
+              echo "app/build.gradle tapilmadi! Repo fayllari:"
+              ls -la
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$(dirname "$GRADLE_FILE")")
+          fi
+          echo "Layihə qovluğu: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle :app:assembleDebug --no-daemon
+          APK_PATH=$(find . -name "app-debug.apk" | head -n 1)
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: MkvBurn-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          
+          path: ${{ env.APK_PATH }}
