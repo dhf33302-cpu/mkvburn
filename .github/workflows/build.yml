@@ -40,69 +40,39 @@ jobs:
           fi
           if [ ! -f "app/build.gradle" ]; then
             mkdir -p app
-            cat << 'EOF' > app/build.gradle
-plugins {
-    id 'com.android.application'
-}
-
-android {
-    namespace "az.mkvburn"
-    compileSdk 35
-
-    defaultConfig {
-        applicationId "az.mkvburn"
-        minSdk 29
-        targetSdk 35
-        versionCode 3
-        versionName "3.0"
-    }
-
-    buildTypes {
-        release {
-            minifyEnabled false
-        }
-        debug {
-            minifyEnabled false
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
-
-dependencies {
-    implementation 'com.arthenica:ffmpeg-kit-full:6.0-2'
-}
-EOF
+            printf '%s\n' \
+              "plugins { id 'com.android.application' }" \
+              "android {" \
+              "  namespace \"az.mkvburn\"" \
+              "  compileSdk 35" \
+              "  defaultConfig {" \
+              "    applicationId \"az.mkvburn\"" \
+              "    minSdk 29" \
+              "    targetSdk 35" \
+              "    versionCode 3" \
+              "    versionName \"3.0\"" \
+              "  }" \
+              "  buildTypes {" \
+              "    release { minifyEnabled false }" \
+              "    debug { minifyEnabled false }" \
+              "  }" \
+              "  compileOptions {" \
+              "    sourceCompatibility JavaVersion.VERSION_17" \
+              "    targetCompatibility JavaVersion.VERSION_17" \
+              "  }" \
+              "}" \
+              "dependencies { implementation 'com.arthenica:ffmpeg-kit-full:6.0-2' }" > app/build.gradle
           fi
           if [ ! -f "settings.gradle" ]; then
-            cat << 'EOF' > settings.gradle
-pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-rootProject.name = "MkvBurn"
-include ':app'
-EOF
+            printf '%s\n' \
+              "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }" \
+              "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }" \
+              "rootProject.name = \"MkvBurn\"" \
+              "include ':app'" > settings.gradle
           fi
           if [ ! -f "build.gradle" ]; then
-            cat << 'EOF' > build.gradle
-plugins {
-    id 'com.android.application' version '8.7.2' apply false
-}
-EOF
+            printf '%s\n' \
+              "plugins { id 'com.android.application' version '8.7.2' apply false }" > build.gradle
           fi
           for f in app/build.gradle app/src/main/AndroidManifest.xml settings.gradle; do
             if [ -f "$f" ]; then
