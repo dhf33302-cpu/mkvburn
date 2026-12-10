@@ -24,38 +24,40 @@ jobs:
           fi
           mkdir -p _unpack
           unzip -q "$ZIP_FILE" -d _unpack
-          PROJ=$(find _unpack -name "app" -type d | head -n 1 | xargs dirname)
-          echo "Tapilan layihe qovlugu: $PROJ"
+          APP_DIR=$(find _unpack -name "app" -type d | head -n 1)
+          PROJ=$(dirname "$APP_DIR")
           cp -r "$PROJ"/* .
-          python3 - << 'EOF'
+          python3 -c '
 import os
-
-for root, dirs, files in os.walk("app/src/main/java/az/animeburn"):
-    for fn in files:
-        p = os.path.join(root, fn)
-        with open(p, "r", encoding="utf-8") as f:
-            s = f.read()
-        s = s.replace("package az.animeburn;", "package az.mkvburn;")
-        s = s.replace('"animeburn:encode"', '"mkvburn:encode"')
-        s = s.replace("Movies/AnimeBurn", "Movies/MkvBurn")
-        s = s.replace("/AnimeBurn", "/MkvBurn")
-        s = s.replace("AnimeBurn_", "MkvBurn_")
-        dst_dir = os.path.join("app/src/main/java/az/mkvburn", os.path.relpath(root, "app/src/main/java/az/animeburn"))
-        os.makedirs(dst_dir, exist_ok=True)
-        with open(os.path.join(dst_dir, fn), "w", encoding="utf-8") as f:
-            f.write(s)
-
+src_base = "app/src/main/java/az/animeburn"
+dst_base = "app/src/main/java/az/mkvburn"
+if os.path.exists(src_base):
+    for root, dirs, files in os.walk(src_base):
+        for fn in files:
+            p = os.path.join(root, fn)
+            with open(p, "r", encoding="utf-8") as f:
+                s = f.read()
+            s = s.replace("package az.animeburn;", "package az.mkvburn;")
+            s = s.replace("\"animeburn:encode\"", "\"mkvburn:encode\"")
+            s = s.replace("Movies/AnimeBurn", "Movies/MkvBurn")
+            s = s.replace("/AnimeBurn", "/MkvBurn")
+            s = s.replace("AnimeBurn_", "MkvBurn_")
+            rel = os.path.relpath(root, src_base)
+            out_dir = os.path.join(dst_base, rel)
+            os.makedirs(out_dir, exist_ok=True)
+            with open(os.path.join(out_dir, fn), "w", encoding="utf-8") as f:
+                f.write(s)
 for rel in ["app/build.gradle", "app/src/main/AndroidManifest.xml", "settings.gradle"]:
     if os.path.exists(rel):
         with open(rel, "r", encoding="utf-8") as f:
             s = f.read()
-        s = s.replace('namespace "az.animeburn"', 'namespace "az.mkvburn"')
-        s = s.replace('applicationId "az.animeburn"', 'applicationId "az.mkvburn"')
-        s = s.replace('android:label="AnimeBurn"', 'android:label="MkvBurn"')
-        s = s.replace('rootProject.name = "AnimeBurn"', 'rootProject.name = "MkvBurn"')
+        s = s.replace("namespace \"az.animeburn\"", "namespace \"az.mkvburn\"")
+        s = s.replace("applicationId \"az.animeburn\"", "applicationId \"az.mkvburn\"")
+        s = s.replace("android:label=\"AnimeBurn\"", "android:label=\"MkvBurn\"")
+        s = s.replace("rootProject.name = \"AnimeBurn\"", "rootProject.name = \"MkvBurn\"")
         with open(rel, "w", encoding="utf-8") as f:
             f.write(s)
-EOF
+'
           gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
