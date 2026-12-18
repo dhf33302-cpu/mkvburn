@@ -2,6 +2,8 @@ name: APK derle
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,91 +12,33 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
-      - name: Unpack and Build APK
+          gradle-version: 8.11.1
+      - name: Zip ac
         run: |
-          set -e
-          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP fayli tapilmadi!"
-            exit 1
-          fi
-          rm -rf _unpack
-          mkdir -p _unpack
-          unzip -q "$ZIP_FILE" -d _unpack
-          APP_DIR=$(find _unpack -name "app" -type d | head -n 1)
-          PROJ=$(dirname "$APP_DIR")
-          cp -r "$PROJ"/* .
-          if [ -d "app/src/main/java/az/animeburn" ]; then
-            mkdir -p app/src/main/java/az/mkvburn
-            cp -r app/src/main/java/az/animeburn/* app/src/main/java/az/mkvburn/
-            find app/src/main/java/az/mkvburn -type f -name "*.java" -exec sed -i \
-              -e 's/package az\.animeburn;/package az.mkvburn;/g' \
-              -e 's/"animeburn:encode"/"mkvburn:encode"/g' \
-              -e 's|Movies/AnimeBurn|Movies/MkvBurn|g' \
-              -e 's|/AnimeBurn|/MkvBurn|g' \
-              -e 's/AnimeBurn_/MkvBurn_/g' {} +
-          fi
-          if [ ! -f "app/build.gradle" ]; then
-            mkdir -p app
-            printf '%s\n' \
-              "plugins { id 'com.android.application' }" \
-              "android {" \
-              "  namespace \"az.mkvburn\"" \
-              "  compileSdk 35" \
-              "  defaultConfig {" \
-              "    applicationId \"az.mkvburn\"" \
-              "    minSdk 29" \
-              "    targetSdk 35" \
-              "    versionCode 3" \
-              "    versionName \"3.0\"" \
-              "  }" \
-              "  buildTypes {" \
-              "    release { minifyEnabled false }" \
-              "    debug { minifyEnabled false }" \
-              "  }" \
-              "  compileOptions {" \
-              "    sourceCompatibility JavaVersion.VERSION_17" \
-              "    targetCompatibility JavaVersion.VERSION_17" \
-              "  }" \
-              "}" \
-              "dependencies { implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:6.0.4' }" > app/build.gradle
-          fi
-          if [ ! -f "settings.gradle" ]; then
-            printf '%s\n' \
-              "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }" \
-              "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }" \
-              "rootProject.name = \"MkvBurn\"" \
-              "include ':app'" > settings.gradle
-          fi
-          if [ ! -f "build.gradle" ]; then
-            printf '%s\n' \
-              "plugins { id 'com.android.application' version '8.7.2' apply false }" > build.gradle
-          fi
-          for f in app/build.gradle app/src/main/AndroidManifest.xml settings.gradle; do
-            if [ -f "$f" ]; then
-              sed -i \
-                -e 's|com\.arthenica:ffmpeg-kit-full[^'\'']*|dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:6.0.4|g' \
-                -e 's/namespace "az\.animeburn"/namespace "az.mkvburn"/g' \
-                -e 's/applicationId "az\.animeburn"/applicationId "az.mkvburn"/g' \
-                -e 's/android:label="AnimeBurn"/android:label="MkvBurn"/g' \
-                -e 's/rootProject\.name = "AnimeBurn"/rootProject.name = "MkvBurn"/g' "$f"
-            fi
-          done
-          for attempt in 1 2 3 4; do
-            if gradle :app:assembleDebug --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 4 ]; then
-              exit 1
-            fi
-            echo "Maven 429/xeta, 25 saniye gozleyib yeniden cehd edilir ($attempt/4)..."
-            sleep 25
-          done
+          ZIP=$(ls AnimeBurn*.zip | sort -V | tail -1)
+          echo "Kullanilan: $ZIP"
+          unzip -q "$ZIP"
+      - name: Derle
+        run: gradle -p AnimeBurn :app:assembleDebug
+      - name: APK adini hazirla
+        run: |
+          VER=$(grep -oP 'versionName "\K[^"]+' AnimeBurn/app/build.gradle)
+          echo "VER=$VER" >> $GITHUB_ENV
+          cp AnimeBurn/app/build/outputs/apk/debug/app-debug.apk "MkvBurn-$VER.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: MkvBurn-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AnimeBurn-apk
+          path: MkvBurn-${{ env.VER }}.apk
+      - name: Release yayinla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" "MkvBurn-$VER.apk" --clobber
+          else
+            NOTES=AnimeBurn/RELEASE_NOTES.txt
+            gh release create "v$VER" "MkvBurn-$VER.apk" --title "MkvBurn $VER" --notes-file "$NOTES" --target "$GITHUB_SHA"
+          fi
